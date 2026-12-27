@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banco de questões de Direito</title>
+<meta name="theme-color" content="#1d2bd8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <h1>Banco de questões</h1>
+  <nav id="menu" hidden>
+    <button data-aba="treinar" class="ativo">Treinar</button>
+    <button data-aba="estatisticas">Estatísticas</button>
+    <button id="sair">Sair</button>
+  </nav>
+</header>
+
+<main>
+  <section id="aviso" class="cartao" hidden></section>
+
+  <section id="login" class="cartao" hidden>
+    <h2>Entrar</h2>
+    <p>Digite o e-mail liberado no banco. Você recebe um link de acesso; abra o link neste mesmo aparelho.</p>
+    <form id="form-login">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <button type="submit" class="principal">Receber link de acesso</button>
+    </form>
+    <p id="login-msg" class="discreto"></p>
+  </section>
+
+  <section id="treinar" hidden>
+    <div class="filtros">
+      <label>Matéria <select id="f-materia"><option value="">Todas</option></select></label>
+      <label>Tipo
+        <select id="f-tipo">
+          <option value="">Todos</option>
+          <option value="certo_errado">Certo ou errado</option>
+          <option value="multipla_escolha">Múltipla escolha</option>
+          <option value="discursiva">Discursiva</option>
+        </select>
+      </label>
+      <label>Origem
+        <select id="f-origem">
+          <option value="">Todas</option>
+          <option value="aula">Aula</option>
+          <option value="revisao">Revisão</option>
+          <option value="banca">Banca</option>
+          <option value="jurisprudencia">Jurisprudência</option>
+        </select>
+      </label>
+      <label class="marcar"><input id="f-erradas" type="checkbox"> Só as que errei</label>
+    </div>
+    <p id="contagem" class="discreto"></p>
+
+    <article id="questao" class="cartao" hidden>
+      <p id="q-meta" class="meta"></p>
+      <p id="q-status" class="selo" hidden></p>
+      <p id="q-enunciado" class="enunciado"></p>
+      <div id="q-opcoes" class="opcoes"></div>
+      <div id="q-discursiva" hidden>
+        <label for="q-texto">Sua resposta</label>
+        <textarea id="q-texto" rows="8"></textarea>
+        <button id="q-ver-espelho" class="principal">Ver espelho</button>
+      </div>
+      <div id="q-resultado" hidden>
+        <p id="q-veredito" class="veredito"></p>
+        <ul id="q-espelho" class="espelho" hidden></ul>
+        <div id="q-autoavaliacao" class="opcoes linha" hidden>
+          <button data-auto="sim">Acertei</button>
+          <button data-auto="nao">Errei</button>
+        </div>
+        <p id="q-comentario" class="comentario"></p>
+        <p id="q-dispositivos" class="dispositivos"></p>
+        <p id="q-fonte" class="discreto"></p>
+        <div class="acoes">
+          <button id="q-proxima" class="principal">Próxima</button>
+          <button id="q-reportar">Reportar erro</button>
+        </div>
+        <form id="form-reporte" hidden>
+          <label for="motivo">O que está errado?</label>
+          <textarea id="motivo" rows="3"></textarea>
+          <button type="submit">Enviar reporte</button>
+        </form>
+      </div>
+    </article>
+  </section>
+
+  <section id="estatisticas" hidden>
+    <div class="numeros">
+      <div><strong id="e-respondidas">0</strong><span>respondidas</span></div>
+      <div><strong id="e-acerto">0%</strong><span>de acerto</span></div>
+      <div><strong id="e-banco">0</strong><span>no banco</span></div>
+    </div>
+    <h2>Acerto por matéria</h2>
+    <div id="e-materias" class="barras"></div>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

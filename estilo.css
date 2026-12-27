@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light dark;
+  --fundo: light-dark(#ffffff, #0d0e18);
+  --painel: light-dark(#f4f5fb, #171a2b);
+  --tinta: light-dark(#14110f, #ecebf2);
+  --suave: light-dark(#5a5f6e, #a3a7b8);
+  --linha: light-dark(#dfe1ea, #2a2e45);
+  --azul: light-dark(#1d2bd8, #8e97ff);
+  --verde: light-dark(#127a3e, #5fd38d);
+  --vermelho: light-dark(#b3261e, #ff8a80);
+  --amarelo: light-dark(#9a6700, #f2c14e);
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--fundo); color: var(--tinta); font: 16px/1.55 Inter, system-ui, sans-serif; overflow-x: clip; }
+.topo { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; background: var(--azul); color: #fff; }
+.topo h1 { margin: 0; font: 600 22px/1.1 Spectral, Georgia, serif; }
+nav { display: flex; gap: 4px; }
+nav button { background: transparent; color: #fff; border: 1px solid transparent; padding: 8px 12px; border-radius: 8px; min-height: 44px; font: inherit; cursor: pointer; }
+nav button.ativo { border-color: #ffffff88; background: #ffffff22; }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+h2 { font: 600 24px/1.2 Spectral, Georgia, serif; margin: 24px 0 12px; }
+.cartao { background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 20px; margin: 12px 0; }
+#aviso { border-color: var(--amarelo); }
+label { display: block; font-size: 14px; color: var(--suave); }
+input, select, textarea { width: 100%; font: 16px/1.4 Inter, system-ui, sans-serif; color: var(--tinta); background: var(--fundo); border: 1px solid var(--linha); border-radius: 8px; padding: 10px; margin-top: 4px; }
+button { font: inherit; min-height: 44px; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--linha); background: var(--fundo); color: var(--tinta); cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+button.principal { background: var(--azul); color: light-dark(#fff, #0d0e18); border-color: var(--azul); font-weight: 600; }
+form button, #q-ver-espelho { margin-top: 12px; }
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px; align-items: end; }
+.marcar { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--tinta); }
+.marcar input { width: auto; margin: 0; }
+.discreto { color: var(--suave); font-size: 14px; }
+.meta { margin: 0 0 8px; color: var(--azul); font-size: 14px; font-weight: 500; }
+.selo { display: inline-block; margin: 0 0 8px; padding: 4px 10px; border-radius: 999px; font-size: 13px; color: var(--amarelo); border: 1px solid var(--amarelo); }
+.enunciado { font: 500 19px/1.5 Spectral, Georgia, serif; margin: 0 0 16px; white-space: pre-wrap; }
+.opcoes { display: grid; gap: 8px; }
+.opcoes.linha { grid-template-columns: 1fr 1fr; }
+.opcoes button { text-align: left; }
+.opcoes.linha button { text-align: center; font-weight: 600; }
+.opcoes button.certa { border: 2px solid var(--verde); color: var(--verde); }
+.opcoes button.errada { border: 2px solid var(--vermelho); color: var(--vermelho); text-decoration: line-through; }
+.opcoes button:disabled { cursor: default; opacity: 1; }
+.veredito { font-weight: 600; margin: 16px 0 8px; }
+.veredito.ok { color: var(--verde); }
+.veredito.erro { color: var(--vermelho); }
+.comentario { white-space: pre-wrap; }
+.dispositivos { font-size: 14px; color: var(--suave); }
+.espelho { padding-left: 20px; }
+.espelho li { margin-bottom: 6px; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.numeros div { background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 14px; }
+.numeros strong { display: block; font: 600 32px/1.1 Spectral, Georgia, serif; color: var(--azul); }
+.numeros span { font-size: 13px; color: var(--suave); }
+.barras { display: grid; gap: 14px; }
+.rotulo { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.rotulo span:last-child { color: var(--suave); font-size: 14px; }
+.trilho { height: 10px; background: var(--linha); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+.trilho div { height: 100%; border-radius: 999px; }
+.trilho .bom { background: var(--verde); }
+.trilho .medio { background: var(--amarelo); }
+.trilho .fraco { background: var(--vermelho); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
