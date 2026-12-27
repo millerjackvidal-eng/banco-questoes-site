@@ -63,3 +63,22 @@ form button, #q-ver-espelho { margin-top: 12px; }
 .trilho .medio { background: var(--amarelo); }
 .trilho .fraco { background: var(--vermelho); }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.detalhes { margin-top: 12px; display: grid; gap: 10px; }
+.por-alternativa { padding-left: 0; list-style: none; margin: 0; display: grid; gap: 6px; }
+.por-alternativa li { padding: 8px 10px; border-left: 3px solid var(--linha); background: var(--fundo); border-radius: 6px; }
+.por-alternativa li.certa { border-left-color: var(--verde); }
+.detalhes blockquote { margin: 0; padding: 10px 12px; border-left: 3px solid var(--azul); background: var(--fundo); font: 500 16px/1.5 Spectral, Georgia, serif; border-radius: 6px; }
+.detalhes p { margin: 0; }
+.radar { width: 100%; max-width: 520px; margin: 0 auto; }
+.radar svg { display: block; width: 100%; height: auto; overflow: visible; }
+.radar .grade { fill: none; stroke: var(--linha); }
+.radar .area { fill: color-mix(in srgb, var(--azul) 22%, transparent); stroke: var(--azul); stroke-width: 2; }
+.radar .rotulo-radar { fill: var(--tinta); font-size: 12px; }
+.radar .escala { fill: var(--suave); font-size: 11px; }
+.radar .forte { fill: var(--verde); }
+.radar .medio { fill: var(--amarelo); }
+.radar .fraco { fill: var(--vermelho); }
+.tabela { overflow-x: auto; }
+.tabela table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tabela th { text-align: left; color: var(--suave); font-weight: 500; border-bottom: 1px solid var(--linha); padding: 6px 8px; }
+.tabela td { border-bottom: 1px solid var(--linha); padding: 8px; vertical-align: top; }

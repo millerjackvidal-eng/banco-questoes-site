@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=3">
+<link rel="stylesheet" href="estilo.css?v=4">
 </head>
 <body>
 <header class="topo">
@@ -56,7 +56,13 @@
           <option value="jurisprudencia">Jurisprudência</option>
         </select>
       </label>
-      <label class="marcar"><input id="f-erradas" type="checkbox"> Só as que errei</label>
+      <label>Modo
+        <select id="f-modo">
+          <option value="normal">Normal</option>
+          <option value="estrategica">Revisão estratégica</option>
+          <option value="erradas">Só as que errei</option>
+        </select>
+      </label>
     </div>
     <p id="contagem" class="discreto"></p>
 
@@ -78,6 +84,13 @@
           <button data-auto="nao">Errei</button>
         </div>
         <p id="q-comentario" class="comentario"></p>
+        <div id="q-detalhes" class="detalhes" hidden>
+          <ul id="q-por-alternativa" class="por-alternativa" hidden></ul>
+          <blockquote id="q-texto-legal" hidden></blockquote>
+          <p id="q-pegadinha" hidden></p>
+          <p id="q-dica" hidden></p>
+          <p id="q-aprofundamento" hidden></p>
+        </div>
         <p id="q-dispositivos" class="dispositivos"></p>
         <p id="q-fonte" class="discreto"></p>
         <div class="acoes">
@@ -99,12 +112,21 @@
       <div><strong id="e-acerto">0%</strong><span>de acerto</span></div>
       <div><strong id="e-banco">0</strong><span>no banco</span></div>
     </div>
+    <h2>Pontos fortes e fracos</h2>
+    <div id="e-radar" class="radar"></div>
+    <p id="e-radar-msg" class="discreto" hidden></p>
     <h2>Acerto por matéria</h2>
     <div id="e-materias" class="barras"></div>
+    <h2>Assuntos que mais caem nas provas</h2>
+    <p id="e-incidencia-msg" class="discreto"></p>
+    <div id="e-incidencia" class="tabela"></div>
+    <h2>Seus assuntos mais fracos</h2>
+    <p id="e-fracos-msg" class="discreto"></p>
+    <div id="e-fracos" class="tabela"></div>
   </section>
 </main>
 
-<script src="config.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

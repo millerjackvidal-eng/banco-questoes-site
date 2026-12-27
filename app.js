@@ -72,7 +72,7 @@
     for (const s of ["login", "treinar", "estatisticas"]) $(s).hidden = s !== id;
     $("menu").hidden = id === "login";
     document.querySelectorAll("#menu [data-aba]").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === id));
-    if (id === "estatisticas") desenharEstatisticas();
+    if (id === "estatisticas") { desenharEstatisticas(); desenharGraficos(); }
   }
 
   function aviso(texto) {
@@ -101,7 +101,12 @@
   // ---------- dados ----------
   async function carregar() {
     const campos = "id,tipo,enunciado,alternativas,gabarito,espelho,comentario,dispositivos,jurisprudencia,materia,assunto,origem,status,nota_status,fonte,banca,ano,orgao,cargo";
-    estado.questoes = await todas(`questoes?select=${campos}&status=in.(ativa,revisar)&order=id`);
+    try {
+      estado.questoes = await todas(`questoes?select=${campos},detalhes&status=in.(ativa,revisar)&order=id`);
+    } catch (e) {
+      if (!String(e.message).includes("detalhes")) throw e;
+      estado.questoes = await todas(`questoes?select=${campos}&status=in.(ativa,revisar)&order=id`);
+    }
     estado.respostas = await todas("respostas?select=questao_id,acertou,respondida_em&order=respondida_em.desc,id.desc");
     if (!estado.questoes.length) {
       aviso("Nenhuma questão apareceu. Se o banco já tem questões, o seu e-mail ainda não está liberado: no SQL Editor do Supabase, rode a última linha do schema.sql com o e-mail que você usou para entrar.");
@@ -118,12 +123,44 @@
     return m;
   };
 
+  const chaveAssunto = (q) => `${q.materia}|${q.assunto || ""}`;
+
+  // Quantas questões de banca caíram em cada assunto (matéria + assunto).
+  function incidencia() {
+    const m = new Map();
+    for (const q of estado.questoes) if (q.origem === "banca" && q.assunto) m.set(chaveAssunto(q), (m.get(chaveAssunto(q)) || 0) + 1);
+    return m;
+  }
+
+  // Seu acerto por assunto, contando todas as respostas.
+  function desempenhoPorAssunto() {
+    const porId = new Map(estado.questoes.map((q) => [q.id, q]));
+    const m = new Map();
+    for (const r of estado.respostas) {
+      const q = porId.get(r.questao_id);
+      if (!q || !q.assunto) continue;
+      const k = chaveAssunto(q);
+      const d = m.get(k) || { materia: q.materia, assunto: q.assunto, resp: 0, ok: 0 };
+      d.resp++;
+      if (r.acertou) d.ok++;
+      m.set(k, d);
+    }
+    return m;
+  }
+
   function filtradas() {
-    const mat = $("f-materia").value, tipo = $("f-tipo").value, ori = $("f-origem").value, so = $("f-erradas").checked;
+    const mat = $("f-materia").value, tipo = $("f-tipo").value, ori = $("f-origem").value, modo = $("f-modo").value;
     const ult = ultimaResposta();
     return estado.questoes.filter((q) =>
       (!mat || q.materia === mat) && (!tipo || q.tipo === tipo) && (!ori || q.origem === ori) &&
-      (!so || (ult.has(q.id) && ult.get(q.id).acertou === false)));
+      (modo !== "erradas" || (ult.has(q.id) && ult.get(q.id).acertou === false)));
+  }
+
+  function sortear(lista, peso) {
+    const total = lista.reduce((s, q) => s + peso(q), 0);
+    let x = Math.random() * total;
+    for (const q of lista) { x -= peso(q); if (x <= 0) return q; }
+    return lista[lista.length - 1] || null;
   }
 
   function escolher() {
@@ -131,9 +168,30 @@
     const ult = ultimaResposta();
     const nunca = lista.filter((q) => !ult.has(q.id));
     const erradas = lista.filter((q) => ult.has(q.id) && ult.get(q.id).acertou === false);
-    const fonte = nunca.length ? nunca : erradas.length ? erradas : lista;
-    $("contagem").textContent = `${lista.length} questões neste filtro, ${nunca.length} ainda não respondidas.`;
-    return fonte.length ? fonte[Math.floor(Math.random() * fonte.length)] : null;
+    let nota = "";
+    let fonte = nunca.length ? nunca : erradas.length ? erradas : lista;
+    let peso = () => 1;
+    if ($("f-modo").value === "estrategica") {
+      const inc = incidencia();
+      const des = desempenhoPorAssunto();
+      const acerto = (q) => { const d = des.get(chaveAssunto(q)); return d && d.resp ? d.ok / d.resp : 0.5; };
+      if (inc.size) {
+        const topo = [...inc.entries()].filter(([k]) => lista.some((q) => chaveAssunto(q) === k))
+          .sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k]) => k);
+        const alvo = lista.filter((q) => topo.includes(chaveAssunto(q)));
+        const pendentes = alvo.filter((q) => !ult.has(q.id) || ult.get(q.id).acertou === false);
+        fonte = pendentes.length ? pendentes : alvo;
+        peso = (q) => (inc.get(chaveAssunto(q)) || 1) * (1.2 - acerto(q));
+        nota = ` Revisão estratégica: ${topo.length} assuntos que mais caem nas provas, com peso maior onde você erra mais.`;
+      } else {
+        const fracos = lista.filter((q) => { const d = des.get(chaveAssunto(q)); return d && d.resp >= 2 && d.ok / d.resp < 0.7; });
+        if (fracos.length) fonte = fracos;
+        peso = (q) => 1.2 - acerto(q);
+        nota = " Ainda não há provas de banca no banco; por enquanto este modo usa os seus assuntos mais fracos.";
+      }
+    }
+    $("contagem").textContent = `${lista.length} questões neste filtro, ${nunca.length} ainda não respondidas.${nota}`;
+    return fonte.length ? sortear(fonte, peso) : null;
   }
 
   // ---------- questão ----------
@@ -176,8 +234,37 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function mostrarDetalhes(q) {
+    const d = q.detalhes || {};
+    const pa = d.por_alternativa || {};
+    const ul = $("q-por-alternativa");
+    ul.replaceChildren(...Object.entries(pa).map(([letra, texto]) => {
+      const li = document.createElement("li");
+      const b = document.createElement("strong");
+      b.textContent = `${letra}) `;
+      li.append(b, document.createTextNode(texto));
+      if (letra === q.gabarito) li.className = "certa";
+      return li;
+    }));
+    ul.hidden = !Object.keys(pa).length;
+    const campo = (id, rotulo, texto) => {
+      const el = $(id);
+      el.hidden = !texto;
+      el.replaceChildren();
+      if (!texto) return;
+      if (rotulo) { const b = document.createElement("strong"); b.textContent = rotulo; el.append(b, document.createTextNode(" ")); }
+      el.append(document.createTextNode(texto));
+    };
+    campo("q-texto-legal", "", d.texto_legal);
+    campo("q-pegadinha", "Pegadinha:", d.pegadinha);
+    campo("q-dica", "Para lembrar:", d.dica);
+    campo("q-aprofundamento", "Para ir além:", d.aprofundamento);
+    $("q-detalhes").hidden = !(ul.children.length || d.texto_legal || d.pegadinha || d.dica || d.aprofundamento);
+  }
+
   function mostrarComentario(q) {
     $("q-comentario").textContent = q.comentario || "";
+    mostrarDetalhes(q);
     const d = [...(q.dispositivos || []), q.jurisprudencia].filter(Boolean);
     $("q-dispositivos").textContent = d.length ? `Fundamento: ${d.join("; ")}` : "";
     $("q-fonte").textContent = `Fonte: ${q.fonte}`;
@@ -247,7 +334,7 @@
       aviso("Não consegui enviar o reporte agora.");
     }
   });
-  for (const id of ["f-materia", "f-tipo", "f-origem", "f-erradas"]) $(id).addEventListener("change", proxima);
+  for (const id of ["f-materia", "f-tipo", "f-origem", "f-modo"]) $(id).addEventListener("change", proxima);
 
   // ---------- estatísticas ----------
   function desenharEstatisticas() {
@@ -287,6 +374,98 @@
       linha.append(rot, trilho);
       return linha;
     }));
+  }
+
+  const curto = (m) => m.replace(/^Direito /, "").replace("Teoria Geral do Estado", "TGE").replace("Teoria Geral do Direito", "Teoria Geral");
+
+  function desenharRadar(dados) {
+    const caixa = $("e-radar");
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
+    const L = Math.min(caixa.clientWidth || 360, 520), A = L * 0.86, cx = L / 2, cy = A / 2, R = Math.min(L, A) / 2 - 64;
+    const svg = el("svg", { viewBox: `0 0 ${L} ${A}`, width: L, height: A, role: "img", "aria-label": "Acerto por matéria em gráfico radar" });
+    const n = dados.length;
+    const ponto = (i, f) => { const ang = -Math.PI / 2 + (2 * Math.PI * i) / n; return [cx + R * f * Math.cos(ang), cy + R * f * Math.sin(ang)]; };
+    for (const f of [0.25, 0.5, 0.75, 1]) {
+      svg.append(el("polygon", { points: dados.map((_, i) => ponto(i, f).join(",")).join(" "), class: "grade" }));
+    }
+    const rot50 = el("text", { x: cx + 4, y: cy - R * 0.5 - 2, class: "escala" });
+    rot50.textContent = "50%";
+    svg.append(rot50);
+    dados.forEach((d, i) => {
+      const [x, y] = ponto(i, 1);
+      svg.append(el("line", { x1: cx, y1: cy, x2: x, y2: y, class: "grade" }));
+      const [tx, ty] = ponto(i, 1.16);
+      const t = el("text", { x: tx, y: ty, class: "rotulo-radar", "text-anchor": Math.abs(tx - cx) < 8 ? "middle" : tx > cx ? "start" : "end", "dominant-baseline": "middle" });
+      t.textContent = `${curto(d.nome)} ${Math.round(d.pct * 100)}%`;
+      svg.append(t);
+    });
+    svg.append(el("polygon", { points: dados.map((d, i) => ponto(i, Math.max(d.pct, 0.02)).join(",")).join(" "), class: "area" }));
+    dados.forEach((d, i) => { const [x, y] = ponto(i, Math.max(d.pct, 0.02)); svg.append(el("circle", { cx: x, cy: y, r: 4, class: d.pct >= 0.7 ? "forte" : d.pct < 0.5 ? "fraco" : "medio" })); });
+    caixa.replaceChildren(svg);
+  }
+
+  function tabela(destino, cabecalho, linhas) {
+    const t = document.createElement("table");
+    const tr = document.createElement("tr");
+    for (const c of cabecalho) { const th = document.createElement("th"); th.textContent = c; tr.append(th); }
+    t.append(tr);
+    for (const l of linhas) {
+      const r = document.createElement("tr");
+      for (const c of l) { const td = document.createElement("td"); td.textContent = c; r.append(td); }
+      t.append(r);
+    }
+    $(destino).replaceChildren(t);
+  }
+
+  function desenharAssuntos() {
+    const inc = incidencia();
+    const des = desempenhoPorAssunto();
+    const pct = (d) => (d && d.resp ? `${Math.round((100 * d.ok) / d.resp)}% de ${d.resp}` : "ainda não respondeu");
+    if (inc.size) {
+      $("e-incidencia-msg").textContent = "Contados nas questões de provas oficiais que estão no banco.";
+      const linhas = [...inc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => {
+        const [mat, ass] = k.split("|");
+        return [ass, curto(mat), String(n), pct(des.get(k))];
+      });
+      tabela("e-incidencia", ["Assunto", "Matéria", "Questões", "Seu acerto"], linhas);
+    } else {
+      $("e-incidencia-msg").textContent = "Aparece quando as provas da FGV, do Cebraspe e da FCC entrarem no banco.";
+      $("e-incidencia").replaceChildren();
+    }
+    const fracos = [...des.values()].filter((d) => d.resp >= 3).sort((a, b) => a.ok / a.resp - b.ok / b.resp).slice(0, 6);
+    if (fracos.length) {
+      $("e-fracos-msg").textContent = "Assuntos com pelo menos 3 respostas, do menor acerto para o maior.";
+      tabela("e-fracos", ["Assunto", "Matéria", "Seu acerto"], fracos.map((d) => [d.assunto, curto(d.materia), pct(d)]));
+    } else {
+      $("e-fracos-msg").textContent = "Aparece quando você tiver respondido pelo menos 3 questões de um mesmo assunto.";
+      $("e-fracos").replaceChildren();
+    }
+  }
+
+  let radarObs = null;
+  function desenharGraficos() {
+    const porId = new Map(estado.questoes.map((q) => [q.id, q]));
+    const mat = new Map();
+    for (const r of estado.respostas) {
+      const q = porId.get(r.questao_id);
+      if (!q) continue;
+      const d = mat.get(q.materia) || { nome: q.materia, resp: 0, ok: 0 };
+      d.resp++;
+      if (r.acertou) d.ok++;
+      mat.set(q.materia, d);
+    }
+    const dados = [...mat.values()].map((d) => ({ ...d, pct: d.ok / d.resp })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    if (dados.length >= 3) {
+      $("e-radar-msg").hidden = true;
+      desenharRadar(dados);
+      if (!radarObs && window.ResizeObserver) { radarObs = new ResizeObserver(() => { if (!$("estatisticas").hidden) desenharGraficos(); }); radarObs.observe($("e-radar")); }
+    } else {
+      $("e-radar").replaceChildren();
+      $("e-radar-msg").hidden = false;
+      $("e-radar-msg").textContent = `O radar aparece quando você tiver respondido questões de pelo menos 3 matérias (agora: ${dados.length}).`;
+    }
+    desenharAssuntos();
   }
 
   // ---------- início ----------
