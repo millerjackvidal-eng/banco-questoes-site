@@ -57,13 +57,15 @@
     return texto ? JSON.parse(texto) : null;
   }
 
-  // O Supabase entrega no máximo 1000 linhas por vez; esta função busca de 1000 em 1000.
+  // O Supabase entrega no máximo 1000 linhas por vez; esta função busca blocos de 1000, cinco ao mesmo tempo.
   async function todas(caminho) {
-    const linhas = [];
-    for (let ini = 0; ; ini += 1000) {
-      const pagina = await api(caminho, { headers: { Range: `${ini}-${ini + 999}` } });
-      linhas.push(...pagina);
-      if (pagina.length < 1000) return linhas;
+    const pagina = (ini) => api(caminho, { headers: { Range: `${ini}-${ini + 999}` } });
+    const linhas = await pagina(0);
+    if (linhas.length < 1000) return linhas;
+    for (let ini = 1000; ; ini += 5000) {
+      const blocos = await Promise.all([0, 1, 2, 3, 4].map((i) => pagina(ini + i * 1000)));
+      for (const b of blocos) linhas.push(...b);
+      if (blocos.some((b) => b.length < 1000)) return linhas;
     }
   }
 
@@ -100,14 +102,11 @@
 
   // ---------- dados ----------
   async function carregar() {
-    const campos = "id,tipo,enunciado,alternativas,gabarito,espelho,comentario,dispositivos,jurisprudencia,materia,assunto,origem,status,nota_status,fonte,banca,ano,orgao,cargo";
-    try {
-      estado.questoes = await todas(`questoes?select=${campos},detalhes&status=in.(ativa,revisar)&order=id`);
-    } catch (e) {
-      if (!String(e.message).includes("detalhes")) throw e;
-      estado.questoes = await todas(`questoes?select=${campos}&status=in.(ativa,revisar)&order=id`);
-    }
-    estado.respostas = await todas("respostas?select=questao_id,acertou,respondida_em&order=respondida_em.desc,id.desc");
+    // Na abertura vem só a ficha de cada questão; o texto completo é buscado quando a questão aparece.
+    [estado.questoes, estado.respostas] = await Promise.all([
+      todas("questoes?select=id,tipo,materia,assunto,origem,banca&status=in.(ativa,revisar)&order=id"),
+      todas("respostas?select=questao_id,acertou,respondida_em&order=respondida_em.desc,id.desc"),
+    ]);
     if (!estado.questoes.length) {
       aviso("Nenhuma questão apareceu. Se o banco já tem questões, o seu e-mail ainda não está liberado: no SQL Editor do Supabase, rode a última linha do schema.sql com o e-mail que você usou para entrar.");
     }
@@ -115,6 +114,13 @@
     const sel = $("f-materia");
     sel.length = 1;
     for (const m of materias) sel.add(new Option(m, m));
+  }
+
+  const CAMPOS = "id,tipo,enunciado,alternativas,gabarito,espelho,comentario,detalhes,dispositivos,jurisprudencia,materia,assunto,origem,status,nota_status,fonte,banca,ano,orgao,cargo";
+  async function completa(id) {
+    const [q] = await api(`questoes?select=${CAMPOS}&id=eq.${encodeURIComponent(id)}`);
+    if (!q) throw new Error("questão não encontrada");
+    return q;
   }
 
   const ultimaResposta = () => {
@@ -148,11 +154,14 @@
     return m;
   }
 
+  const PRINCIPAIS = ["FGV", "Cebraspe", "FCC"];
+
   function filtradas() {
-    const mat = $("f-materia").value, tipo = $("f-tipo").value, ori = $("f-origem").value, modo = $("f-modo").value;
+    const mat = $("f-materia").value, tipo = $("f-tipo").value, ori = $("f-origem").value, modo = $("f-modo").value, ban = $("f-banca").value;
     const ult = ultimaResposta();
+    const daBanca = (q) => (ban === "outras" ? q.origem === "banca" && !PRINCIPAIS.includes(q.banca) : q.banca === ban);
     return estado.questoes.filter((q) =>
-      (!mat || q.materia === mat) && (!tipo || q.tipo === tipo) && (!ori || q.origem === ori) &&
+      (!mat || q.materia === mat) && (!tipo || q.tipo === tipo) && (!ori || q.origem === ori) && (!ban || daBanca(q)) &&
       (modo !== "erradas" || (ult.has(q.id) && ult.get(q.id).acertou === false)));
   }
 
@@ -176,7 +185,8 @@
       const des = desempenhoPorAssunto();
       const acerto = (q) => { const d = des.get(chaveAssunto(q)); return d && d.resp ? d.ok / d.resp : 0.5; };
       if (inc.size) {
-        const topo = [...inc.entries()].filter(([k]) => lista.some((q) => chaveAssunto(q) === k))
+        const presentes = new Set(lista.map(chaveAssunto));
+        const topo = [...inc.entries()].filter(([k]) => presentes.has(k))
           .sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k]) => k);
         const alvo = lista.filter((q) => topo.includes(chaveAssunto(q)));
         const pendentes = alvo.filter((q) => !ult.has(q.id) || ult.get(q.id).acertou === false);
@@ -203,12 +213,28 @@
     return b;
   }
 
-  function proxima() {
-    const q = escolher();
+  let pedido = 0;
+  async function proxima() {
+    const ficha = escolher();
+    const este = ++pedido;
+    if (!ficha) { estado.atual = null; $("questao").hidden = true; return; }
+    $("q-proxima").disabled = true;
+    let q;
+    try {
+      q = await completa(ficha.id);
+    } catch (e) {
+      if (este !== pedido) return;
+      if (String(e.message) === "sessao") return mostrar("login");
+      return aviso(`Não consegui abrir a próxima questão. Confira a conexão e ${$("questao").hidden ? "recarregue a página" : "toque em Próxima de novo"}.`);
+    } finally {
+      if (este === pedido) $("q-proxima").disabled = false;
+    }
+    // Se você trocou o filtro enquanto a questão vinha, vale só o último pedido.
+    if (este !== pedido) return;
+    aviso("");
     estado.atual = q;
     estado.respondida = false;
-    $("questao").hidden = !q;
-    if (!q) return;
+    $("questao").hidden = false;
     const partes = [q.materia, q.assunto, q.origem === "banca" ? `${q.banca} ${q.ano}, ${q.orgao}` : null].filter(Boolean);
     $("q-meta").textContent = partes.join(" · ");
     $("q-status").hidden = q.status !== "revisar";
@@ -334,7 +360,7 @@
       aviso("Não consegui enviar o reporte agora.");
     }
   });
-  for (const id of ["f-materia", "f-tipo", "f-origem", "f-modo"]) $(id).addEventListener("change", proxima);
+  for (const id of ["f-materia", "f-tipo", "f-origem", "f-banca", "f-modo"]) $(id).addEventListener("change", proxima);
 
   // ---------- estatísticas ----------
   function desenharEstatisticas() {
@@ -479,7 +505,7 @@
     try {
       await carregar();
       mostrar("treinar");
-      proxima();
+      await proxima();
     } catch (e) {
       if (String(e.message) === "sessao") return mostrar("login");
       aviso(`Não consegui ler o banco: ${e.message}`);
