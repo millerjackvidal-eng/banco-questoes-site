@@ -111,3 +111,33 @@ button:disabled { opacity: .55; cursor: default; }
   nav { gap: 2px; justify-content: space-between; }
   nav button { padding: 8px 6px; font-size: 14px; }
 }
+.busca { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-bottom: 12px; }
+.busca button { margin-top: 0; }
+.busca p { grid-column: 1 / -1; margin: 0; }
+.busca p:empty { display: none; }
+.cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.cabeca button { flex: none; }
+[aria-pressed="true"] { color: var(--amarelo); border-color: var(--amarelo); }
+.arvore { max-height: 340px; overflow-y: auto; margin: 8px 0; border: 1px solid var(--linha); border-radius: 8px; background: var(--fundo); padding: 4px 10px; }
+.arvore .materia { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--linha); }
+.arvore .marcar { flex: 1; margin: 0; font-size: 15px; cursor: pointer; }
+.arvore .marcar input, .marcar input { flex: none; width: 20px; height: 20px; accent-color: var(--azul); }
+.arvore small { color: var(--suave); font-size: 13px; }
+.arvore .assuntos { padding-left: 22px; border-bottom: 1px solid var(--linha); }
+.arvore .abrir { flex: none; margin: 4px 0; padding: 6px 10px; min-height: 36px; font-size: 13px; }
+details { border-top: 1px solid var(--linha); padding: 4px 0; }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 500; }
+summary::before { content: "+"; width: 20px; color: var(--azul); font-weight: 600; }
+details[open] > summary::before { content: "–"; }
+.ativos { border-top: 1px solid var(--linha); padding: 12px 0; }
+.ativos-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; min-height: 40px; }
+.ativos .ativos-topo button, .ativos .fichas button { margin-top: 0; }
+.ativos .ativo { padding: 6px 12px; min-height: 40px; font-size: 14px; border-radius: 999px; text-align: left; }
+.desempenho { margin-top: 14px; display: grid; gap: 10px; }
+.desempenho p { margin: 0; }
+.dupla { display: flex; }
+.dupla div { border-radius: 0; }
+.lista-assuntos { margin: 0; padding-left: 20px; font-size: 14px; }
+.escopo { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin: 8px 0; }
+#e-projeto-texto { margin: 0; }
+#form-projeto fieldset, #form-projeto .filtros { margin-top: 16px; }

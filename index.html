@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=6">
+<link rel="stylesheet" href="estilo.css?v=7">
 </head>
 <body>
 <header class="topo">
@@ -45,9 +45,15 @@
       <p id="s-texto" class="discreto"></p>
       <div class="acoes">
         <button id="s-refazer" class="principal" hidden>Refazer as que errei</button>
+        <button id="s-guardar" hidden>Guardar como caderno</button>
         <button id="s-sair">Voltar</button>
       </div>
     </div>
+    <form id="form-busca" class="busca" role="search">
+      <label>Buscar no enunciado <input id="b-termo" type="search" placeholder="Ex.: testamento público" autocomplete="off"></label>
+      <button type="submit">Buscar</button>
+      <p id="b-msg" class="discreto" aria-live="polite"></p>
+    </form>
     <div id="filtros-treino" class="filtros">
       <label>Matéria <select id="f-materia"><option value="">Todas</option></select></label>
       <label>Tipo
@@ -81,13 +87,14 @@
           <option value="normal">Normal</option>
           <option value="estrategica">Revisão estratégica</option>
           <option value="erradas">Só as que errei</option>
+          <option value="favoritas">Só favoritas</option>
         </select>
       </label>
     </div>
     <p id="contagem" class="discreto"></p>
 
     <article id="questao" class="cartao" hidden>
-      <p id="q-meta" class="meta"></p>
+      <div class="cabeca"><p id="q-meta" class="meta"></p><button id="q-favorita" class="pequeno" aria-pressed="false">☆ Favoritar</button></div>
       <p id="q-status" class="selo" hidden></p>
       <p id="q-enunciado" class="enunciado"></p>
       <div id="q-opcoes" class="opcoes"></div>
@@ -96,6 +103,7 @@
         <textarea id="q-texto" rows="8"></textarea>
         <button id="q-ver-espelho" class="principal">Ver espelho</button>
       </div>
+      <div class="acoes"><button id="q-pular" class="pequeno">Pular</button></div>
       <div id="q-resultado" hidden>
         <p id="q-veredito" class="veredito"></p>
         <ul id="q-espelho" class="espelho" hidden></ul>
@@ -113,6 +121,7 @@
         </div>
         <p id="q-dispositivos" class="dispositivos"></p>
         <p id="q-fonte" class="discreto"></p>
+        <p id="q-tempo" class="discreto"></p>
         <div class="acoes">
           <button id="q-proxima" class="principal">Próxima</button>
           <button id="q-reportar">Reportar erro</button>
@@ -133,27 +142,60 @@
     <h2>Gerar caderno</h2>
     <form id="form-caderno" class="cartao">
       <fieldset>
-        <legend>Matérias</legend>
-        <div class="acoes curtas"><button type="button" id="c-todas">Marcar todas</button><button type="button" id="c-nenhuma">Limpar</button></div>
-        <div id="c-materias" class="fichas"></div>
+        <legend>Matérias e assuntos</legend>
+        <div id="c-arvore"></div>
+        <div class="acoes curtas"><button type="button" id="c-todas">Marcar todas as matérias</button></div>
       </fieldset>
-      <fieldset><legend>Bancas (sem marcar nenhuma, valem todas)</legend><div id="c-bancas" class="fichas"></div></fieldset>
-      <fieldset><legend>Carreira da prova (sem marcar nenhuma, valem todas)</legend><div id="c-carreiras" class="fichas"></div></fieldset>
+      <details>
+        <summary>Banca, carreira, órgão e ano</summary>
+        <fieldset><legend>Bancas (sem marcar nenhuma, valem todas)</legend><div id="c-bancas" class="fichas"></div></fieldset>
+        <fieldset><legend>Carreira da prova (sem marcar nenhuma, valem todas)</legend><div id="c-carreiras" class="fichas"></div></fieldset>
+        <div class="filtros">
+          <label>Órgão contém <input id="c-orgao" placeholder="Ex.: Rondônia" autocomplete="off"></label>
+          <label>Provas de <select id="c-de"></select></label>
+          <label>até <select id="c-ate"></select></label>
+        </div>
+      </details>
+      <details>
+        <summary>Favoritas, situação e tipo</summary>
+        <label class="marcar"><input type="checkbox" id="c-favoritas"> Só favoritas</label>
+        <label class="marcar"><input type="checkbox" id="c-comentadas"> Só com comentário completo</label>
+        <label class="marcar"><input type="checkbox" id="c-semrevisar"> Tirar as marcadas “Em revisão”</label>
+        <div class="filtros">
+          <label>Situação
+            <select id="c-situacao">
+              <option value="">Todas</option>
+              <option value="novas" selected>Só as que não resolvi</option>
+              <option value="erradas">Só as que errei</option>
+              <option value="certas">Só as que acertei</option>
+              <option value="resolvidas">Só as que já resolvi</option>
+            </select>
+          </label>
+          <label>Tipo
+            <select id="c-tipo">
+              <option value="">Todos</option>
+              <option value="multipla_escolha">Só múltipla escolha</option>
+              <option value="certo_errado">Só certo ou errado</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <div class="ativos">
+        <div class="ativos-topo"><strong id="c-ativos-titulo">Filtros ativos: 0</strong><button type="button" id="c-limpar" class="pequeno">Limpar todos</button></div>
+        <div id="c-ativos" class="fichas"></div>
+      </div>
       <div class="filtros">
-        <label>Provas de <select id="c-de"></select></label>
-        <label>até <select id="c-ate"></select></label>
-        <label>Assuntos
+        <label>Distribuição
           <select id="c-foco">
-            <option value="mais">Os que mais caem</option>
-            <option value="todos">Todos</option>
+            <option value="mais">Foco no que mais cai</option>
+            <option value="todos">Sorteio por igual</option>
           </select>
         </label>
         <label>Quantidade
           <select id="c-qtd"><option>10</option><option>20</option><option selected>30</option><option>50</option><option>100</option><option>200</option></select>
         </label>
+        <label>Nome (opcional) <input id="c-nome" maxlength="80"></label>
       </div>
-      <label class="marcar"><input type="checkbox" id="c-novas" checked> Só questões que ainda não respondi</label>
-      <label>Nome (opcional) <input id="c-nome" maxlength="80"></label>
       <p id="c-previa" class="discreto" aria-live="polite"></p>
       <button type="submit" class="principal" id="c-gerar">Gerar caderno</button>
     </form>
@@ -173,17 +215,55 @@
     <div id="x-tabela" class="tabela"></div>
   </section>
 
+  <section id="projeto" hidden>
+    <h2 id="p-titulo">Novo projeto</h2>
+    <form id="form-projeto" class="cartao">
+      <label>Nome do concurso ou da preparação <input id="p-nome" maxlength="80" required placeholder="Ex.: Procurador Municipal de Porto Velho"></label>
+      <div class="filtros">
+        <label>Data da prova (opcional) <input id="p-prova" type="date"></label>
+        <label>Contar respostas desde <input id="p-inicio" type="date"></label>
+      </div>
+      <fieldset><legend>Matérias e assuntos do edital</legend><div id="p-arvore"></div></fieldset>
+      <fieldset><legend>Bancas para medir o que mais cai (sem marcar nenhuma, valem todas)</legend><div id="p-bancas" class="fichas"></div></fieldset>
+      <fieldset><legend>Carreira da prova (sem marcar nenhuma, valem todas)</legend><div id="p-carreiras" class="fichas"></div></fieldset>
+      <div class="filtros">
+        <label>Provas de <select id="p-de"></select></label>
+        <label>até <select id="p-ate"></select></label>
+      </div>
+      <p id="p-previa" class="discreto" aria-live="polite"></p>
+      <div class="acoes"><button type="submit" class="principal" id="p-salvar">Salvar projeto</button><button type="button" id="p-cancelar">Cancelar</button></div>
+    </form>
+  </section>
+
   <section id="estatisticas" hidden>
+    <p id="p-aviso" class="discreto" hidden></p>
+    <div class="escopo">
+      <label>Estatísticas de <select id="e-escopo"></select></label>
+      <button id="e-novo">Novo projeto</button>
+    </div>
+    <div id="e-projeto" class="cartao" hidden>
+      <p id="e-projeto-texto"></p>
+      <div id="e-projeto-acoes" class="acoes"></div>
+    </div>
     <div class="numeros">
       <div><strong id="e-respondidas">0</strong><span>respondidas</span></div>
       <div><strong id="e-acerto">0%</strong><span>de acerto</span></div>
-      <div><strong id="e-banco">0</strong><span>no banco</span></div>
+      <div><strong id="e-banco">0</strong><span id="e-banco-rotulo">no banco</span></div>
     </div>
+    <p id="e-tempo" class="discreto"></p>
+    <div id="e-prioridades-secao" hidden>
+      <h2>O que estudar primeiro</h2>
+      <p class="discreto">Assuntos que mais caem nas provas do projeto e nos quais você ainda tem mais a ganhar.</p>
+      <div id="e-prioridades" class="tabela"></div>
+    </div>
+    <h2>Evolução por semana</h2>
+    <div id="e-semanas" class="barras"></div>
     <h2>Pontos fortes e fracos</h2>
     <div id="e-radar" class="radar"></div>
     <p id="e-radar-msg" class="discreto" hidden></p>
     <h2>Acerto por matéria</h2>
     <div id="e-materias" class="barras"></div>
+    <p id="e-materias-faltam" class="discreto"></p>
     <h2>Assuntos que mais caem nas provas</h2>
     <p id="e-incidencia-msg" class="discreto"></p>
     <div id="e-incidencia" class="tabela"></div>
@@ -195,6 +275,6 @@
 </main>
 
 <script src="config.js?v=4"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
