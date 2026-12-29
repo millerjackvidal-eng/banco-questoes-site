@@ -5,7 +5,7 @@
   const URL_BASE = (C.SUPABASE_URL || "").replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
   const CHAVE = C.SUPABASE_PUBLISHABLE_KEY || "";
   const $ = (id) => document.getElementById(id);
-  const estado = { questoes: [], respostas: [], atual: null, respondida: false };
+  const estado = { questoes: [], respostas: [], atual: null, respondida: false, sessao: null, cadernos: [], nuvem: false };
 
   // ---------- sessão ----------
   const SESSAO = "bq-sessao";
@@ -71,10 +71,12 @@
 
   // ---------- telas ----------
   function mostrar(id) {
-    for (const s of ["login", "treinar", "estatisticas"]) $(s).hidden = s !== id;
+    for (const s of ["login", "treinar", "cadernos", "raiox", "estatisticas"]) $(s).hidden = s !== id;
     $("menu").hidden = id === "login";
     document.querySelectorAll("#menu [data-aba]").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === id));
     if (id === "estatisticas") { desenharEstatisticas(); desenharGraficos(); }
+    if (id === "cadernos") { desenharCadernos(); previaCaderno(); }
+    if (id === "raiox") desenharRaioX();
   }
 
   function aviso(texto) {
@@ -104,7 +106,7 @@
   async function carregar() {
     // Na abertura vem só a ficha de cada questão; o texto completo é buscado quando a questão aparece.
     [estado.questoes, estado.respostas] = await Promise.all([
-      todas("questoes?select=id,tipo,materia,assunto,origem,banca&status=in.(ativa,revisar)&order=id"),
+      todas("questoes?select=id,tipo,materia,assunto,origem,banca,ano,orgao,cargo&status=in.(ativa,revisar)&order=id"),
       todas("respostas?select=questao_id,acertou,respondida_em&order=respondida_em.desc,id.desc"),
     ]);
     if (!estado.questoes.length) {
@@ -114,6 +116,9 @@
     const sel = $("f-materia");
     sel.length = 1;
     for (const m of materias) sel.add(new Option(m, m));
+    for (const q of estado.questoes) { q.carreira = carreiraDe(q); q.grupo = grupoBanca(q); }
+    prepararFiltros();
+    await carregarCadernos();
   }
 
   const CAMPOS = "id,tipo,enunciado,alternativas,gabarito,espelho,comentario,detalhes,dispositivos,jurisprudencia,materia,assunto,origem,status,nota_status,fonte,banca,ano,orgao,cargo";
@@ -157,6 +162,7 @@
   const PRINCIPAIS = ["FGV", "Cebraspe", "FCC"];
 
   function filtradas() {
+    if (estado.sessao?.tipo === "foco") return estado.sessao.questoes;
     const mat = $("f-materia").value, tipo = $("f-tipo").value, ori = $("f-origem").value, modo = $("f-modo").value, ban = $("f-banca").value;
     const ult = ultimaResposta();
     const daBanca = (q) => (ban === "outras" ? q.origem === "banca" && !PRINCIPAIS.includes(q.banca) : q.banca === ban);
@@ -173,6 +179,8 @@
   }
 
   function escolher() {
+    desenharSessao();
+    if (estado.sessao?.tipo === "caderno") return pendentesDoCaderno(estado.sessao.caderno)[0] || null;
     const lista = filtradas();
     const ult = ultimaResposta();
     const nunca = lista.filter((q) => !ult.has(q.id));
@@ -180,7 +188,7 @@
     let nota = "";
     let fonte = nunca.length ? nunca : erradas.length ? erradas : lista;
     let peso = () => 1;
-    if ($("f-modo").value === "estrategica") {
+    if (!estado.sessao && $("f-modo").value === "estrategica") {
       const inc = incidencia();
       const des = desempenhoPorAssunto();
       const acerto = (q) => { const d = des.get(chaveAssunto(q)); return d && d.resp ? d.ok / d.resp : 0.5; };
@@ -217,7 +225,7 @@
   async function proxima() {
     const ficha = escolher();
     const este = ++pedido;
-    if (!ficha) { estado.atual = null; $("questao").hidden = true; return; }
+    if (!ficha) { estado.atual = null; $("questao").hidden = true; window.scrollTo({ top: 0 }); return; }
     $("q-proxima").disabled = true;
     let q;
     try {
@@ -300,6 +308,11 @@
   async function salvar(resposta, acertou) {
     const q = estado.atual;
     estado.respostas.unshift({ questao_id: q.id, acertou, respondida_em: new Date().toISOString() });
+    if (estado.sessao?.tipo === "caderno") {
+      estado.sessao.caderno.feitas[q.id] = acertou;
+      desenharSessao();
+      guardarProgresso(estado.sessao.caderno);
+    }
     try {
       await api("respostas", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ questao_id: q.id, resposta, acertou }) });
     } catch (e) {
@@ -402,7 +415,7 @@
     }));
   }
 
-  const curto = (m) => m.replace(/^Direito /, "").replace("Teoria Geral do Estado", "TGE").replace("Teoria Geral do Direito", "Teoria Geral");
+  const curto = (m) => m.replace("Direito da Criança e do Adolescente", "Criança e Adolescente").replace(/^Direito (da |das |do )?/, "").replace("Teoria Geral do Estado", "TGE").replace("Teoria Geral do Direito", "Teoria Geral");
 
   function desenharRadar(dados) {
     const caixa = $("e-radar");
@@ -444,17 +457,14 @@
     $(destino).replaceChildren(t);
   }
 
+  const pct = (d) => (d && d.resp ? `${Math.round((100 * d.ok) / d.resp)}% de ${d.resp}` : "ainda não respondeu");
+
   function desenharAssuntos() {
-    const inc = incidencia();
     const des = desempenhoPorAssunto();
-    const pct = (d) => (d && d.resp ? `${Math.round((100 * d.ok) / d.resp)}% de ${d.resp}` : "ainda não respondeu");
-    if (inc.size) {
-      $("e-incidencia-msg").textContent = "Contados nas questões de provas oficiais que estão no banco.";
-      const linhas = [...inc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => {
-        const [mat, ass] = k.split("|");
-        return [ass, curto(mat), String(n), pct(des.get(k))];
-      });
-      tabela("e-incidencia", ["Assunto", "Matéria", "Questões", "Seu acerto"], linhas);
+    const provas = estado.questoes.filter((q) => q.origem === "banca" && q.assunto);
+    if (provas.length) {
+      $("e-incidencia-msg").textContent = "Contados nas questões de provas oficiais que estão no banco. No Raio X você filtra por matéria, banca, carreira e ano.";
+      tabelaDeAssuntos("e-incidencia", contarAssuntos(provas).slice(0, 12), true);
     } else {
       $("e-incidencia-msg").textContent = "Aparece quando as provas da FGV, do Cebraspe e da FCC entrarem no banco.";
       $("e-incidencia").replaceChildren();
@@ -493,6 +503,331 @@
     }
     desenharAssuntos();
   }
+
+  // ---------- carreira, banca e incidência ----------
+  const CARREIRAS = ["Magistratura", "Procuradorias", "Ministério Público", "Defensoria", "Delegado", "Cartórios", "Outras"];
+  const GRUPOS = ["FGV", "Cebraspe", "FCC", "Vunesp", "Consulplan", "Outras bancas"];
+  const AULAS = "Aulas e inéditas";
+
+  function carreiraDe(q) {
+    const c = q.cargo || "", o = q.orgao || "";
+    if (/^Juiz/.test(c) || /^ENAM/.test(o)) return "Magistratura";
+    if (/^(Promotor|Procurador d[ao] (República|Trabalho)|Procurador de Contas)/.test(c) || /^(Ministério Público|Procuradoria Geral da República)/.test(o)) return "Ministério Público";
+    if (/^Defensor/.test(c) || /^Defensoria/.test(o)) return "Defensoria";
+    if (/^Delegado/.test(c) || /^Polícia/.test(o)) return "Delegado";
+    if (/^Notário/.test(c) || /ENAC$/.test(o)) return "Cartórios";
+    if (/^(Procurador|Advogado)/.test(c) || /^(Procuradoria|PGM|PGE|Advocacia|Prefeitura|Câmara|Assembleia)/.test(o)) return "Procuradorias";
+    return "Outras";
+  }
+  const grupoBanca = (q) => (q.origem !== "banca" ? AULAS : GRUPOS.includes(q.banca) ? q.banca : "Outras bancas");
+
+  // f: { materias, bancas, carreiras, de, ate }. Lista vazia quer dizer "todas".
+  function provasCom(f) {
+    const tem = (lista, v) => !lista.length || lista.includes(v);
+    return estado.questoes.filter((q) => {
+      if (!tem(f.materias, q.materia)) return false;
+      if (q.origem !== "banca") return f.bancas.includes(AULAS);
+      return tem(f.bancas, q.grupo) && tem(f.carreiras, q.carreira) && q.ano >= f.de && q.ano <= f.ate;
+    });
+  }
+
+  function contarAssuntos(lista) {
+    const m = new Map();
+    for (const q of lista) {
+      if (!q.assunto) continue;
+      const k = chaveAssunto(q);
+      if (!m.has(k)) m.set(k, { chave: k, materia: q.materia, assunto: q.assunto, questoes: [] });
+      m.get(k).questoes.push(q);
+    }
+    return [...m.values()].sort((a, b) => b.questoes.length - a.questoes.length || a.assunto.localeCompare(b.assunto, "pt-BR"));
+  }
+
+  const criar = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
+
+  // Tabela de assuntos com o botão Resolver. comMateria: mostra a coluna da matéria.
+  function tabelaDeAssuntos(destino, linhas, comMateria) {
+    const des = desempenhoPorAssunto();
+    const total = linhas.reduce((s, l) => s + l.questoes.length, 0);
+    const maior = linhas.length ? linhas[0].questoes.length : 1;
+    const titulos = ["Assunto", ...(comMateria ? ["Matéria"] : []), "Questões", "Seu acerto", ""];
+    const cab = criar("tr", {}, ...titulos.map((t, i) => criar("th", { textContent: t, className: t === "Matéria" || t === "Seu acerto" ? "larga" : "" })));
+    const corpo = linhas.map((l) => {
+      const n = l.questoes.length;
+      const acerto = pct(des.get(l.chave));
+      const barra = criar("div", { className: "neutro" });
+      barra.style.width = `${(100 * n) / maior}%`;
+      const sub = criar("span", { className: "sub discreto", textContent: `${comMateria ? `${curto(l.materia)} · ` : ""}${acerto}` });
+      const botao = criar("button", { textContent: "Resolver", className: "pequeno" });
+      botao.setAttribute("aria-label", `Resolver questões de ${l.assunto}`);
+      botao.addEventListener("click", () => resolverAssunto(l));
+      return criar("tr", {},
+        criar("td", {}, l.assunto, sub, criar("div", { className: "trilho" }, barra)),
+        ...(comMateria ? [criar("td", { className: "larga", textContent: curto(l.materia) })] : []),
+        criar("td", { className: "numero", textContent: comMateria ? String(n) : `${n} (${((100 * n) / total).toFixed(1).replace(".", ",")}%)` }),
+        criar("td", { className: "larga", textContent: acerto }),
+        criar("td", { className: "acao" }, botao));
+    });
+    $(destino).replaceChildren(criar("table", {}, cab, ...corpo));
+  }
+
+  function resolverAssunto(l) {
+    estado.sessao = { tipo: "foco", titulo: `${l.assunto} (${curto(l.materia)})`, questoes: l.questoes };
+    mostrar("treinar");
+    proxima();
+  }
+
+  // ---------- raio X ----------
+  const filtroRaioX = () => ({
+    materias: [$("x-materia").value], bancas: $("x-banca").value ? [$("x-banca").value] : [],
+    carreiras: $("x-carreira").value ? [$("x-carreira").value] : [], de: Number($("x-de").value), ate: Number($("x-ate").value),
+  });
+
+  function desenharRaioX() {
+    const linhas = contarAssuntos(provasCom(filtroRaioX()));
+    const total = linhas.reduce((s, l) => s + l.questoes.length, 0);
+    const topo = linhas.slice(0, 5).reduce((s, l) => s + l.questoes.length, 0);
+    $("x-resumo").textContent = !total ? "Nenhuma questão de prova com esses filtros."
+      : linhas.length > 5 ? `${total} questões em ${linhas.length} assuntos. Os 5 primeiros somam ${Math.round((100 * topo) / total)}% do total.`
+      : `${total} questões em ${linhas.length} ${linhas.length === 1 ? "assunto" : "assuntos"}.`;
+    $("x-caderno").hidden = !total;
+    tabelaDeAssuntos("x-tabela", linhas, false);
+    $("x-tabela").hidden = !total;
+  }
+
+  // ---------- cadernos ----------
+  const marcadas = (id) => [...document.querySelectorAll(`#${id} input:checked`)].map((i) => i.value);
+  const marcar = (id, valores) => document.querySelectorAll(`#${id} input`).forEach((i) => { i.checked = valores.includes(i.value); });
+
+  function fichasDe(id, itens) {
+    $(id).replaceChildren(...itens.map(([valor, rotulo]) => criar("label", { className: "ficha" }, criar("input", { type: "checkbox", value: valor }), criar("span", { textContent: rotulo }))));
+  }
+
+  function prepararFiltros() {
+    const provas = estado.questoes.filter((q) => q.origem === "banca");
+    const porMateria = new Map();
+    for (const q of provas) porMateria.set(q.materia, (porMateria.get(q.materia) || 0) + 1);
+    const materias = [...porMateria.keys()].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    const anos = [...new Set(provas.map((q) => q.ano))].sort((a, b) => a - b);
+    fichasDe("c-materias", [...materias].sort((a, b) => curto(a).localeCompare(curto(b), "pt-BR")).map((m) => [m, `${curto(m)} (${porMateria.get(m)})`]));
+    fichasDe("c-bancas", [...GRUPOS, AULAS].map((b) => [b, b]));
+    fichasDe("c-carreiras", CARREIRAS.map((c) => [c, c]));
+    const opcoes = (id, lista, primeira) => $(id).replaceChildren(...(primeira ? [new Option(primeira, "")] : []), ...lista.map((v) => new Option(v, v)));
+    opcoes("x-materia", materias);
+    if (porMateria.size) $("x-materia").value = [...porMateria.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    opcoes("x-banca", GRUPOS, "Todas");
+    opcoes("x-carreira", CARREIRAS, "Todas");
+    for (const p of ["c", "x"]) {
+      opcoes(`${p}-de`, anos);
+      opcoes(`${p}-ate`, anos);
+      if (anos.length) $(`${p}-ate`).value = anos[anos.length - 1];
+    }
+  }
+
+  const filtroCaderno = () => ({ materias: marcadas("c-materias"), bancas: marcadas("c-bancas"), carreiras: marcadas("c-carreiras"), de: Number($("c-de").value), ate: Number($("c-ate").value) });
+
+  function embaralhar(lista) {
+    const l = [...lista];
+    for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
+    return l;
+  }
+
+  // Questões disponíveis por matéria. No foco "mais", só os 5 assuntos mais cobrados de cada matéria nesse filtro.
+  function reservaDoCaderno() {
+    const f = filtroCaderno();
+    if (!f.materias.length) return [];
+    const vistas = $("c-novas").checked ? ultimaResposta() : new Map();
+    const provas = provasCom(f);
+    return f.materias.map((m) => {
+      const daMateria = provas.filter((q) => q.materia === m);
+      if ($("c-foco").value === "todos") return [{ peso: 1, questoes: daMateria.filter((q) => !vistas.has(q.id)) }];
+      return contarAssuntos(daMateria).slice(0, 5).map((a) => ({ peso: a.questoes.length, questoes: a.questoes.filter((q) => !vistas.has(q.id)) }));
+    }).filter((grupos) => grupos.some((g) => g.questoes.length));
+  }
+
+  // Alterna as matérias; dentro de cada uma, o assunto que mais cai recebe mais questões, na proporção da incidência.
+  function sortearCaderno(reserva, quantidade) {
+    const filas = reserva.map((grupos) => grupos.map((g) => ({ peso: g.peso, usadas: 0, fila: embaralhar(g.questoes) })));
+    const ids = [];
+    while (ids.length < quantidade && filas.some((f) => f.some((g) => g.fila.length))) {
+      for (const f of filas) {
+        const vivos = f.filter((g) => g.fila.length);
+        if (!vivos.length || ids.length >= quantidade) continue;
+        const g = vivos.reduce((a, b) => (b.peso / (b.usadas + 1) > a.peso / (a.usadas + 1) ? b : a));
+        ids.push(g.fila.pop().id);
+        g.usadas++;
+      }
+    }
+    return ids;
+  }
+
+  function previaCaderno() {
+    const total = reservaDoCaderno().reduce((s, gs) => s + gs.reduce((t, g) => t + g.questoes.length, 0), 0);
+    const qtd = Number($("c-qtd").value), sem = !marcadas("c-materias").length;
+    $("c-gerar").disabled = !total;
+    $("c-previa").textContent = sem ? "Marque pelo menos uma matéria."
+      : !total ? "Nenhuma questão atende a esses filtros."
+      : total < qtd ? `Só ${total} questões atendem a esses filtros; o caderno terá todas elas.`
+      : `${total} questões atendem a esses filtros; o caderno terá ${qtd}.`;
+  }
+
+  const LOCAL = "bq-cadernos";
+  const lerLocais = () => { try { return JSON.parse(localStorage.getItem(LOCAL)) || []; } catch { return []; } };
+  const gravarLocais = (l) => { try { localStorage.setItem(LOCAL, JSON.stringify(l)); return true; } catch { return false; } };
+
+  // Os cadernos ficam na tabela "cadernos" do Supabase. Enquanto ela não existir, ficam só neste aparelho.
+  async function carregarCadernos() {
+    const locais = lerLocais();
+    try {
+      estado.cadernos = await api("cadernos?select=id,nome,questoes,feitas,criado_em&order=criado_em.desc");
+      estado.nuvem = true;
+      if (locais.length) {
+        await api("cadernos", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(locais) });
+        estado.cadernos = [...locais, ...estado.cadernos.filter((c) => !locais.some((l) => l.id === c.id))].sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+        gravarLocais([]);
+      }
+    } catch (e) {
+      if (String(e.message) === "sessao") throw e;
+      estado.nuvem = false;
+      estado.cadernos = locais;
+    }
+    $("c-aviso").hidden = estado.nuvem;
+    $("c-aviso").textContent = estado.nuvem ? "" : "Os cadernos estão guardados só neste aparelho.";
+  }
+
+  async function guardarNovo(c) {
+    estado.cadernos.unshift(c);
+    if (!estado.nuvem) return gravarLocais(estado.cadernos);
+    try {
+      await api("cadernos", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(c) });
+    } catch { aviso("O caderno foi criado, mas não consegui guardá-lo no banco. Confira a conexão."); }
+  }
+
+  async function guardarProgresso(c) {
+    if (!estado.nuvem) return gravarLocais(estado.cadernos);
+    try {
+      await api(`cadernos?id=eq.${c.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ feitas: c.feitas }) });
+    } catch { aviso("Não consegui guardar o andamento do caderno agora. Confira a conexão; na próxima resposta eu tento de novo."); }
+  }
+
+  async function apagarCaderno(c) {
+    if (estado.nuvem) {
+      try { await api(`cadernos?id=eq.${c.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }); }
+      catch { return aviso("Não consegui apagar o caderno agora."); }
+    }
+    estado.cadernos = estado.cadernos.filter((x) => x !== c);
+    if (!estado.nuvem) gravarLocais(estado.cadernos);
+    if (estado.sessao?.caderno === c) estado.sessao = null;
+    desenharCadernos();
+  }
+
+  function novoCaderno(nome, ids) {
+    const c = { id: crypto.randomUUID(), nome, questoes: ids, feitas: {}, criado_em: new Date().toISOString() };
+    guardarNovo(c);
+    abrirCaderno(c);
+  }
+
+  function abrirCaderno(c) {
+    estado.sessao = { tipo: "caderno", caderno: c };
+    mostrar("treinar");
+    proxima();
+  }
+
+  function pendentesDoCaderno(c) {
+    const porId = new Map(estado.questoes.map((q) => [q.id, q]));
+    return c.questoes.filter((id) => !(id in c.feitas)).map((id) => porId.get(id)).filter(Boolean);
+  }
+
+  function resumoCaderno(c) {
+    const feitas = Object.values(c.feitas).length, certas = Object.values(c.feitas).filter(Boolean).length;
+    const faltam = pendentesDoCaderno(c).length;
+    return { feitas, certas, faltam, total: feitas + faltam, erradas: Object.keys(c.feitas).filter((id) => !c.feitas[id]) };
+  }
+
+  const refazerErradas = (c) => novoCaderno(`Erros de ${c.nome.replace(/^Erros de /, "")}`, resumoCaderno(c).erradas);
+
+  function desenharCadernos() {
+    if (!estado.cadernos.length) return $("c-lista").replaceChildren(criar("p", { className: "discreto", textContent: "Nenhum caderno ainda. Monte o primeiro abaixo." }));
+    $("c-lista").replaceChildren(...estado.cadernos.map((c) => {
+      const r = resumoCaderno(c);
+      const acoes = criar("div", { className: "acoes" });
+      if (r.faltam) {
+        const b = criar("button", { className: "principal", textContent: r.feitas ? "Continuar" : "Começar" });
+        b.addEventListener("click", () => abrirCaderno(c));
+        acoes.append(b);
+      } else if (r.erradas.length) {
+        const b = criar("button", { className: "principal", textContent: `Refazer as ${r.erradas.length} que errei` });
+        b.addEventListener("click", () => refazerErradas(c));
+        acoes.append(b);
+      }
+      const x = criar("button", { textContent: "Apagar" });
+      x.addEventListener("click", () => { if (x.dataset.certeza) return apagarCaderno(c); x.dataset.certeza = "1"; x.textContent = "Confirmar: apagar caderno"; });
+      acoes.append(x);
+      const barra = criar("div", { className: "neutro" });
+      barra.style.width = `${r.total ? (100 * r.feitas) / r.total : 0}%`;
+      return criar("article", { className: "cartao caderno" },
+        criar("p", { className: "sessao-titulo", textContent: c.nome }),
+        criar("div", { className: "trilho" }, barra),
+        criar("p", { className: "discreto", textContent: `${r.feitas} de ${r.total} respondidas${r.feitas ? `, ${Math.round((100 * r.certas) / r.feitas)}% de acerto` : ""}` }),
+        acoes);
+    }));
+  }
+
+  function desenharSessao() {
+    const s = estado.sessao;
+    $("sessao").hidden = !s;
+    $("filtros-treino").hidden = !!s;
+    $("contagem").hidden = s?.tipo === "caderno";
+    $("s-trilho").hidden = s?.tipo !== "caderno";
+    $("s-refazer").hidden = true;
+    if (!s) return;
+    $("s-sair").textContent = s.tipo === "caderno" ? "Voltar aos cadernos" : "Voltar aos filtros";
+    if (s.tipo === "foco") {
+      $("s-titulo").textContent = s.titulo;
+      $("s-texto").textContent = "Só questões de prova deste assunto.";
+      return;
+    }
+    const r = resumoCaderno(s.caderno);
+    $("s-titulo").textContent = s.caderno.nome;
+    $("s-barra").style.width = `${r.total ? (100 * r.feitas) / r.total : 0}%`;
+    const acerto = r.feitas ? `${r.certas} certas, ${Math.round((100 * r.certas) / r.feitas)}% de acerto` : "";
+    $("s-texto").textContent = r.faltam ? `${r.feitas} de ${r.total} respondidas${acerto ? `: ${acerto}` : ""}.` : `Caderno concluído: ${r.total} questões, ${acerto}.`;
+    $("s-refazer").hidden = !!r.faltam || !r.erradas.length;
+  }
+
+  $("s-sair").addEventListener("click", () => {
+    const era = estado.sessao?.tipo;
+    estado.sessao = null;
+    if (era === "caderno") { mostrar("cadernos"); }
+    proxima();
+  });
+  $("s-refazer").addEventListener("click", () => refazerErradas(estado.sessao.caderno));
+  $("form-caderno").addEventListener("change", previaCaderno);
+  $("c-todas").addEventListener("click", () => { document.querySelectorAll("#c-materias input").forEach((i) => { i.checked = true; }); previaCaderno(); });
+  $("c-nenhuma").addEventListener("click", () => { marcar("c-materias", []); previaCaderno(); });
+  $("form-caderno").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const ids = sortearCaderno(reservaDoCaderno(), Number($("c-qtd").value));
+    if (!ids.length) return previaCaderno();
+    const f = filtroCaderno();
+    const nomes = f.materias.map(curto);
+    const lista = nomes.length > 3 ? `${nomes.length} matérias` : nomes.join(", ");
+    const nome = $("c-nome").value.trim() || `${lista}${f.bancas.length ? ` · ${f.bancas.join(", ")}` : ""}${$("c-foco").value === "mais" ? " · mais cobrados" : ""}`;
+    $("c-nome").value = "";
+    novoCaderno(nome.slice(0, 120), ids);
+  });
+
+  function irParaGerador(materias, f) {
+    marcar("c-materias", materias);
+    marcar("c-bancas", f?.bancas || []);
+    marcar("c-carreiras", f?.carreiras || []);
+    if (f) { $("c-de").value = f.de; $("c-ate").value = f.ate; }
+    $("c-foco").value = "mais";
+    mostrar("cadernos");
+    $("form-caderno").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("x-caderno").addEventListener("click", () => { const f = filtroRaioX(); irParaGerador(f.materias, f); });
+  $("e-caderno").addEventListener("click", () => irParaGerador([]));
+  for (const id of ["x-materia", "x-banca", "x-carreira", "x-de", "x-ate"]) $(id).addEventListener("change", desenharRaioX);
 
   // ---------- início ----------
   async function iniciar() {

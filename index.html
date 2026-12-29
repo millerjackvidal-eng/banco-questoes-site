@@ -10,13 +10,15 @@
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=4">
+<link rel="stylesheet" href="estilo.css?v=6">
 </head>
 <body>
 <header class="topo">
   <h1>Banco de questões</h1>
   <nav id="menu" hidden>
     <button data-aba="treinar" class="ativo">Treinar</button>
+    <button data-aba="cadernos">Cadernos</button>
+    <button data-aba="raiox">Raio X</button>
     <button data-aba="estatisticas">Estatísticas</button>
     <button id="sair">Sair</button>
   </nav>
@@ -37,7 +39,16 @@
   </section>
 
   <section id="treinar" hidden>
-    <div class="filtros">
+    <div id="sessao" class="cartao" hidden>
+      <p id="s-titulo" class="sessao-titulo"></p>
+      <div id="s-trilho" class="trilho"><div id="s-barra" class="neutro"></div></div>
+      <p id="s-texto" class="discreto"></p>
+      <div class="acoes">
+        <button id="s-refazer" class="principal" hidden>Refazer as que errei</button>
+        <button id="s-sair">Voltar</button>
+      </div>
+    </div>
+    <div id="filtros-treino" class="filtros">
       <label>Matéria <select id="f-materia"><option value="">Todas</option></select></label>
       <label>Tipo
         <select id="f-tipo">
@@ -115,6 +126,53 @@
     </article>
   </section>
 
+  <section id="cadernos" hidden>
+    <h2>Meus cadernos</h2>
+    <p id="c-aviso" class="discreto" hidden></p>
+    <div id="c-lista"></div>
+    <h2>Gerar caderno</h2>
+    <form id="form-caderno" class="cartao">
+      <fieldset>
+        <legend>Matérias</legend>
+        <div class="acoes curtas"><button type="button" id="c-todas">Marcar todas</button><button type="button" id="c-nenhuma">Limpar</button></div>
+        <div id="c-materias" class="fichas"></div>
+      </fieldset>
+      <fieldset><legend>Bancas (sem marcar nenhuma, valem todas)</legend><div id="c-bancas" class="fichas"></div></fieldset>
+      <fieldset><legend>Carreira da prova (sem marcar nenhuma, valem todas)</legend><div id="c-carreiras" class="fichas"></div></fieldset>
+      <div class="filtros">
+        <label>Provas de <select id="c-de"></select></label>
+        <label>até <select id="c-ate"></select></label>
+        <label>Assuntos
+          <select id="c-foco">
+            <option value="mais">Os que mais caem</option>
+            <option value="todos">Todos</option>
+          </select>
+        </label>
+        <label>Quantidade
+          <select id="c-qtd"><option>10</option><option>20</option><option selected>30</option><option>50</option><option>100</option><option>200</option></select>
+        </label>
+      </div>
+      <label class="marcar"><input type="checkbox" id="c-novas" checked> Só questões que ainda não respondi</label>
+      <label>Nome (opcional) <input id="c-nome" maxlength="80"></label>
+      <p id="c-previa" class="discreto" aria-live="polite"></p>
+      <button type="submit" class="principal" id="c-gerar">Gerar caderno</button>
+    </form>
+  </section>
+
+  <section id="raiox" hidden>
+    <h2>Raio X da matéria</h2>
+    <div class="filtros">
+      <label>Matéria <select id="x-materia"></select></label>
+      <label>Banca <select id="x-banca"></select></label>
+      <label>Carreira da prova <select id="x-carreira"></select></label>
+      <label>Provas de <select id="x-de"></select></label>
+      <label>até <select id="x-ate"></select></label>
+    </div>
+    <p id="x-resumo" class="discreto" aria-live="polite"></p>
+    <div class="acoes"><button id="x-caderno">Gerar caderno desta matéria</button></div>
+    <div id="x-tabela" class="tabela"></div>
+  </section>
+
   <section id="estatisticas" hidden>
     <div class="numeros">
       <div><strong id="e-respondidas">0</strong><span>respondidas</span></div>
@@ -129,6 +187,7 @@
     <h2>Assuntos que mais caem nas provas</h2>
     <p id="e-incidencia-msg" class="discreto"></p>
     <div id="e-incidencia" class="tabela"></div>
+    <div class="acoes"><button id="e-caderno">Gerar caderno com os que mais caem</button></div>
     <h2>Seus assuntos mais fracos</h2>
     <p id="e-fracos-msg" class="discreto"></p>
     <div id="e-fracos" class="tabela"></div>
@@ -136,6 +195,6 @@
 </main>
 
 <script src="config.js?v=4"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
