@@ -402,6 +402,11 @@
     }).catch(() => ({ ok: false }));
     $("login-msg").textContent = r.ok ? "Pronto. Abra o link do e-mail neste aparelho e depois volte aqui." : "Não consegui enviar o link. Confira o e-mail e tente de novo em um minuto.";
   });
+  // Página que ficou aberta de um dia para o outro: recarrega para mostrar a edição nova.
+  const aberta = hoje();
+  const virouODia = () => { if (!document.hidden && hoje() !== aberta && !$("criar").open) location.reload(); };
+  document.addEventListener("visibilitychange", virouODia);
+  addEventListener("pageshow", virouODia);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("login").hidden && lerSessao()) iniciar(); });
 
   async function iniciar() {

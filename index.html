@@ -10,11 +10,12 @@
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilo.css?v=7">
+<link rel="stylesheet" href="estilo.css?v=8">
 </head>
 <body>
 <header class="topo">
-  <h1>Banco de questões</h1>
+  <h1 class="oculto">Banco de questões</h1>
+  <nav class="troca" aria-label="Páginas"><a href="coach/">Coach</a><a aria-current="page">Questões</a></nav>
   <nav id="menu" hidden>
     <button data-aba="treinar" class="ativo">Treinar</button>
     <button data-aba="cadernos">Cadernos</button>
@@ -276,5 +277,6 @@
 
 <script src="config.js?v=4"></script>
 <script src="app.js?v=7"></script>
+<script src="troca.js?v=1"></script>
 </body>
 </html>

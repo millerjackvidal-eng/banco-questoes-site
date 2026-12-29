@@ -2,7 +2,7 @@
   "name": "Coach",
   "short_name": "Coach",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#13233A",
   "theme_color": "#13233A",

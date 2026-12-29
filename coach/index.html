@@ -11,12 +11,13 @@
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preload" href="fontes/serifa.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=1">
+<link rel="stylesheet" href="estilo.css?v=2">
 </head>
 <body>
 <header class="topo">
-  <h1>Coach</h1>
-  <label class="area" id="caixa-area" hidden><span class="oculto">Área</span><select id="f-area"><option value="">Todas as áreas</option></select></label>
+  <h1 class="oculto">Coach</h1>
+  <nav class="troca" aria-label="Páginas"><a aria-current="page">Coach</a><a href="../">Questões</a></nav>
+  <label class="area" id="caixa-area" hidden><span class="oculto">Área</span><select id="f-area"><option value="">Áreas</option></select></label>
 </header>
 
 <main>
@@ -75,6 +76,7 @@
 
 <script src="../config.js"></script>
 <script src="artes.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
+<script src="../troca.js?v=1"></script>
 </body>
 </html>
