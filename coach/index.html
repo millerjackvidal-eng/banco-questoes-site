@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coach</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F1EA">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1A2B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preload" href="fontes/serifa.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css?v=1">
+</head>
+<body>
+<header class="topo">
+  <h1>Coach</h1>
+  <label class="area" id="caixa-area" hidden><span class="oculto">Área</span><select id="f-area"><option value="">Todas as áreas</option></select></label>
+</header>
+
+<main>
+  <p id="aviso" class="aviso" role="status" hidden></p>
+
+  <section id="login" class="painel" hidden>
+    <h2>Entrar</h2>
+    <p>Use o mesmo e-mail do banco de questões. O link que chega abre o banco; depois de entrar lá, volte para esta página.</p>
+    <form id="form-login">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <button type="submit" class="principal">Receber link de acesso</button>
+    </form>
+    <p id="login-msg" class="fraco" role="status"></p>
+  </section>
+
+  <section id="feed" hidden>
+    <div id="feed-lista"></div>
+    <button id="feed-mais" class="largo" hidden>Ver edições anteriores</button>
+  </section>
+
+  <section id="salvos" hidden><h2 class="secao">Salvos</h2><div id="salvos-lista"></div></section>
+
+  <section id="coach" hidden>
+    <p id="coach-semana" class="semana"></p>
+    <h2 class="secao">Perguntas de hoje</h2><div id="coach-perguntas" class="painel"></div>
+    <h2 class="secao">Tarefas abertas</h2><div id="coach-tarefas" class="painel"></div>
+    <button id="sair" class="largo">Sair da conta</button>
+  </section>
+</main>
+
+<nav id="menu" hidden>
+  <button data-aba="feed">Feed</button>
+  <button data-aba="salvos">Salvos</button>
+  <button data-aba="coach">Coach<span id="pendentes" hidden></span></button>
+</nav>
+
+<dialog id="criar" aria-labelledby="criar-titulo">
+  <div class="criar-topo"><h2 id="criar-titulo">Criar post</h2><button id="criar-fechar">Fechar</button></div>
+  <div class="redes" role="group" aria-label="Rede">
+    <button data-rede="linkedin">LinkedIn</button><button data-rede="feed">Feed</button><button data-rede="stories">Stories</button>
+  </div>
+  <div id="criar-telas" class="telas" tabindex="0" aria-label="Imagens do post"></div>
+  <p id="criar-msg" class="fraco" role="status"></p>
+  <div class="criar-acoes"><button id="criar-enviar" class="principal"></button><button id="criar-baixar"></button></div>
+  <h3>Foto da capa</h3>
+  <div id="criar-fotos" class="fotos"></div>
+  <div id="criar-legenda-caixa">
+    <h3><label for="criar-legenda">Legenda</label></h3>
+    <textarea id="criar-legenda" rows="9"></textarea>
+    <button id="criar-copiar">Copiar legenda</button>
+  </div>
+  <p id="criar-conferir" class="conferir" hidden></p>
+</dialog>
+<input id="arquivo-foto" type="file" accept="image/*" hidden>
+
+<script src="../config.js"></script>
+<script src="artes.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
