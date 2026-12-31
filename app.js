@@ -317,9 +317,13 @@
     };
     campo("q-texto-legal", "", d.texto_legal);
     campo("q-pegadinha", "Pegadinha:", d.pegadinha);
-    campo("q-dica", "Para lembrar:", d.dica);
+    const chaves = typeof d.dica === "string" && d.dica.startsWith("Palavras-chave:");
+    campo("q-dica", chaves ? "Palavras-chave:" : "Para lembrar:", chaves ? d.dica.slice(15).trim() : d.dica);
     campo("q-aprofundamento", "Para ir além:", d.aprofundamento);
-    $("q-detalhes").hidden = !(ul.children.length || d.texto_legal || d.pegadinha || d.dica || d.aprofundamento);
+    campo("q-eixo", "Edital ENAP:", d.eixo_enap);
+    campo("q-conferir", "A conferir:", d.a_conferir);
+    campo("q-conferido", "", d.conferido);
+    $("q-detalhes").hidden = !(ul.children.length || d.texto_legal || d.pegadinha || d.dica || d.aprofundamento || d.eixo_enap);
   }
 
   function mostrarComentario(q) {
